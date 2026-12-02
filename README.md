@@ -71,6 +71,7 @@ Telemetry Router ── mapping / unit conversion ──► DCS v2 JSON over UDP
 - Local control channel with instance ownership, status reporting, and clean shutdown;
   an existing standalone Bridge installation is detected and reused
 - Configurable UDP host, port, packet name, and sampling period
+- Experimental SimHub External Sim output with one-click local registration
 - Atomic persistent JSON configuration
 - V2 motion mix enabled by default: standard `G FORCE` for heave, a drift-free
   Standard/AccuSim pitch-rate fusion, and direct standard roll/yaw rates
@@ -315,6 +316,78 @@ This protocol has no engine RPM or raw shake fields. Shake/turbulence mixed into
 motion channels is included. First validate live input values and directions
 in Mover before enabling platform movement. Actual Windows/Mover validation is
 still pending; 3.7 uses a different protocol and is not covered by this option.
+
+### SimHub External Sim (experimental)
+
+This option uses SimHub's dedicated
+[External Sim integration](https://manual.simhubdash.com/external-sim-integration).
+The Bridge appears as **AccuSim Telemetry Bridge**. A DCS installation is unnecessary.
+Use a current SimHub 9.x release with External Sim support and the Motion add-on
+enabled for motion platforms. Live Windows/SimHub validation is still pending.
+
+1. Select **SimHub External Sim** in the Bridge output-format dropdown.
+2. Set the destination host to `127.0.0.1` for the same PC and use UDP port
+   **26790**, or choose a free custom port.
+3. Click **Set up SimHub**. On Windows this writes a `.simdef` and registers it
+   through `%LOCALAPPDATA%\SimHub\ExternalSims\Registrations\<id>.simlink`.
+   The generated folder opens, and the definition uses the selected UDP port
+   and actual Bridge executable's process name.
+4. Open or restart SimHub and select **AccuSim Telemetry Bridge** as the game.
+   Disable automatic game switching if the native MSFS source takes over.
+   Re-run setup after changing the receiver port or moving the Bridge executable.
+5. Start the Bridge with a flight loaded in MSFS. Check SimHub's telemetry view
+   and axis directions before using platform output. SimHub's recommended input
+   rate is at least 60 Hz. The Bridge follows the selected SimConnect frame
+   rate and does not synthesize extra physics samples.
+
+For SimHub on another PC, copy the generated
+`Documents\VFR Multitool\AccuSim DRSM Router\simhub\AccuSim-Telemetry-Bridge.simdef`
+to that PC. Open and register it in SimHub's definition editor, or place it in
+`%LOCALAPPDATA%\SimHub\ExternalSims\Definitions\AccuSim Telemetry Bridge\`.
+Select that source manually when the Bridge process runs on a different PC.
+Point the Bridge destination host at the receiving PC's LAN IP and allow its UDP
+port through the firewall. The local `.simlink` points to a file on the sender
+and should not be copied to the receiving PC.
+
+The packed little-endian v1 packet has a 55-byte session header and 13 standard
+fields, totalling 356 bytes. Field IDs, types, header offsets and CRC32 signature
+construction were checked against SimHub's External Sim SDK metadata. The
+signature test also checks an independently generated sender's reference vector.
+The field definition ships in `lib/simhub-definition.json`, inside the existing
+application package. Setup creates the `.simdef` from that definition.
+
+| SimHub field | Bridge input and conversion |
+| --- | --- |
+| YawDegrees | `-yaw × 180/π`, clockwise heading |
+| PitchDegrees | `-pitch × 180/π`, nose-down positive |
+| RollDegrees | `roll × 180/π`, right bank positive |
+| YawRateDegreesPerSecond | `ang_vel.2 × 180/π` |
+| PitchRateDegreesPerSecond | `-ang_vel.0 × 180/π` |
+| RollRateDegreesPerSecond | `ang_vel.1 × 180/π` |
+| LocalSurgeMs2 | `acc.1 × 9.80665` |
+| LocalSwayMs2 | `acc.0 × 9.80665` |
+| LocalHeaveMs2 | Dynamic `acc.2 × 9.80665`, with the DRSM resting-load term removed |
+| FlightIsOnGround | Standard MSFS `SIM ON GROUND` |
+| SpeedKmh | Selected IAS channel in m/s multiplied by 3.6 |
+| VehicleName | Configured Bridge packet name, fixed-size UTF-8 |
+| EngineRpm | Selected `rpm_left` channel |
+
+Heave removes the scaled/inverted one-G reference for standard `G FORCE`.
+With A2A vertical acceleration, it removes the vertical gravity component added
+by the core. Channel offsets and mixed effects remain. Custom vertical sources
+are assumed zero-centred unless the core adds gravity. Disabled or invalid
+channels emit neutral values, including zero heave when its channel is missing.
+The internal mapping UI and CSV retain DRSM conventions. Optional world-velocity,
+position, suspension, raw-shake and other fields are omitted from this initial
+definition. Motion effects already mixed into accelerations/rates are included.
+
+Pause/active-pause, simulator stop, slew, disconnection and samples older than
+250 ms suppress active motion. Inactive/paused packets continue at 10 Hz while
+new physics samples are unavailable. Stopping the Bridge or switching away from
+SimHub sends a final inactive packet. Counters stay monotonic per Bridge process,
+and each reconnect/start or backwards simulation-time jump starts a new session.
+The first Windows test should verify recognition without DCS, rest heave, all
+axis directions, RPM, ground contact, pause/resume and connection loss.
 
 ### DRSM
 

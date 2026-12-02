@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('accusimRouter', {
   saveConfig: (config) => ipcRenderer.invoke('config:save', config),
   resetConfig: () => ipcRenderer.invoke('config:reset'),
   openDataFolder: () => ipcRenderer.invoke('system:open-data-folder'),
+  setupSimHub: () => ipcRenderer.invoke('simhub:setup'),
   onStateChanged: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, state) => callback(state);

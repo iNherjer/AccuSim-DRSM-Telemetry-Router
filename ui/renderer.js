@@ -3,7 +3,8 @@
 const elements = Object.fromEntries([
   'versionLine', 'processBadge', 'simDot', 'simStatus', 'udpDot', 'udpStatus',
   'sampleRate', 'packetCount', 'nameInput', 'hostInput', 'portInput', 'periodSelect', 'protocolSelect',
-  'saveStatus', 'protocolHint', 'startButton', 'stopButton', 'disableAllButton', 'resetButton',
+  'saveStatus', 'protocolHint', 'simhubSetupButton', 'simhubSetupStatus',
+  'startButton', 'stopButton', 'disableAllButton', 'resetButton',
   'recordButton', 'stopRecordButton', 'recordingDetail',
   'openFolderButton', 'runtimeDetail', 'filterInput', 'mappingGroups',
   'customSourceForm', 'customLabelInput', 'customVarInput', 'customUnitSelect',
@@ -831,8 +832,11 @@ function renderConfig() {
   elements.hostInput.value = draftConfig.host;
   elements.portInput.value = draftConfig.port;
   elements.protocolSelect.value = draftConfig.outputProtocol;
-  elements.protocolHint.textContent = t(draftConfig.outputProtocol === 'flypt353'
-    ? 'connection.flyptHint' : 'connection.drsmHint');
+  elements.protocolHint.textContent = t(state.catalog.outputProtocols.find(
+    (entry) => entry.id === draftConfig.outputProtocol
+  )?.hintKey || 'connection.drsmHint');
+  elements.simhubSetupButton.hidden = draftConfig.outputProtocol !== 'simhub';
+  elements.simhubSetupStatus.hidden = draftConfig.outputProtocol !== 'simhub';
   elements.periodSelect.value = draftConfig.period;
   renderDynamicsConfig();
   applyViewMode();
@@ -1104,13 +1108,41 @@ bindConfigInput(elements.hostInput, 'host', (value) => value.trim());
 bindConfigInput(elements.portInput, 'port', Number);
 bindConfigInput(elements.periodSelect, 'period');
 elements.protocolSelect.addEventListener('change', () => {
-  const previousDefault = draftConfig.outputProtocol === 'flypt353' ? 4124 : 4135;
+  const previousDefault = state.catalog.outputProtocols.find(
+    (entry) => entry.id === draftConfig.outputProtocol
+  ).defaultPort;
   draftConfig.outputProtocol = elements.protocolSelect.value;
   if (Number(draftConfig.port) === previousDefault) {
-    draftConfig.port = draftConfig.outputProtocol === 'flypt353' ? 4124 : 4135;
+    draftConfig.port = state.catalog.outputProtocols.find(
+      (entry) => entry.id === draftConfig.outputProtocol
+    ).defaultPort;
   }
   renderConfig();
   queueSave();
+});
+
+elements.simhubSetupButton.addEventListener('click', async () => {
+  elements.simhubSetupButton.disabled = true;
+  try {
+    // Include a pending host/port edit before generating the receiver definition.
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = null;
+    saveSequence += 1;
+    const saved = await window.accusimRouter.saveConfig(clone(draftConfig));
+    if (!saved?.ok) throw new Error(saved?.message || t('connection.saveError'));
+    if (!saveTimer) {
+      elements.saveStatus.textContent = t('connection.saved');
+      elements.saveStatus.className = 'save-status';
+    }
+    const result = await window.accusimRouter.setupSimHub();
+    if (!result?.ok) throw new Error(result?.message || t('connection.saveError'));
+    elements.simhubSetupStatus.textContent = t(result.registered
+      ? 'connection.simhubRegistered' : 'connection.simhubExported', { path: result.definitionPath });
+  } catch (error) {
+    elements.simhubSetupStatus.textContent = error.message;
+  } finally {
+    elements.simhubSetupButton.disabled = false;
+  }
 });
 
 elements.languageSelect.addEventListener('change', () => {

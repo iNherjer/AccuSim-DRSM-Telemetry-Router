@@ -16,7 +16,7 @@
         <span class="route-dot output-dot"></span>
       </div>
       <div>
-        <p class="eyebrow">ACCUSIM · SIMCONNECT · DCS V2</p>
+        <p class="eyebrow">ACCUSIM · SIMCONNECT · UDP</p>
         <h1>Telemetry Router</h1>
         <p id="versionLine" class="subtle">Konfigurierbare DRSM-Bridge</p>
       </div>
@@ -56,7 +56,7 @@
       </article>
       <article class="status-card">
         <span id="udpDot" class="status-dot waiting"></span>
-        <div><small>DRSM DCS UDP</small><strong id="udpStatus" data-i18n="status.stopped">Gestoppt</strong></div>
+        <div><small>UDP</small><strong id="udpStatus" data-i18n="status.stopped">Gestoppt</strong></div>
       </article>
       <article class="status-card">
         <small data-i18n="status.sampleRate">Abtastrate</small><strong id="sampleRate">0,0 Hz</strong>
@@ -82,6 +82,7 @@
           <select id="protocolSelect" data-i18n-title="connection.protocolHelp">
             <option value="drsm">DRSM (DCS v2 JSON)</option>
             <option value="flypt353">FlyPT Mover 3.5.3 (DCS UDP)</option>
+            <option value="simhub" data-i18n="connection.simhubProtocol">SimHub External Sim (experimentell)</option>
           </select>
         </label>
         <label><span data-i18n="connection.packetName">Paketname</span><input id="nameInput" maxlength="100"></label>
@@ -95,6 +96,8 @@
         </label>
       </div>
       <p id="protocolHint" class="hint" aria-live="polite"></p>
+      <button id="simhubSetupButton" class="secondary-button" type="button" data-i18n="connection.simhubSetup" hidden>SimHub einrichten</button>
+      <p id="simhubSetupStatus" class="hint" aria-live="polite" hidden></p>
       <div class="action-row">
         <button id="startButton" class="primary-button" type="button" data-i18n="connection.start">Bridge starten</button>
         <button id="stopButton" class="secondary-button" type="button" data-i18n="connection.stop">Stoppen</button>

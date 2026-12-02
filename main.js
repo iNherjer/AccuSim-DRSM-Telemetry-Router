@@ -33,6 +33,8 @@ const { allSources } = require('./lib/router-core');
 const { MIXER_FILTERS } = require('./lib/signal-filter');
 const { TRANSLATIONS, translate } = require('./lib/i18n');
 const { TelemetryRuntime } = require('./lib/telemetry-runtime');
+const { OUTPUT_PROTOCOLS } = require('./lib/output-protocol');
+const { writeDefinition } = require('./lib/simhub-integration');
 const { UpdateController } = require('./lib/update-controller');
 const { shouldBroadcastToWindow } = require('./lib/window-visibility');
 const {
@@ -69,6 +71,7 @@ function publicCatalog() {
     builtinSources: BUILTIN_SOURCES,
     sources: allSources(config),
     outputs: OUTPUTS,
+    outputProtocols: OUTPUT_PROTOCOLS,
     mixerFilters: MIXER_FILTERS,
     groupLabels: GROUP_LABELS,
     motionMixProfiles: MOTION_MIX_PROFILES,
@@ -319,6 +322,21 @@ function registerIpc() {
   ipcMain.handle('system:open-data-folder', async () => {
     const error = await shell.openPath(store.dataDirectory);
     return { ok: !error, message: error || '' };
+  });
+  ipcMain.handle('simhub:setup', async () => {
+    try {
+      if (config.outputProtocol !== 'simhub') return { ok: false, message: translate(config.language, 'connection.simhubSelect') };
+      const result = writeDefinition({
+        dataDirectory: store.dataDirectory,
+        port: config.port,
+        localAppData: process.platform === 'win32' ? process.env.LOCALAPPDATA || '' : '',
+        executablePath: process.platform === 'win32' ? process.execPath : ''
+      });
+      await shell.openPath(path.dirname(result.definitionPath));
+      return { ok: true, ...result };
+    } catch (error) {
+      return { ok: false, message: error.message };
+    }
   });
 }
 
